@@ -1,0 +1,30 @@
+user_id: "AB0705E2E9F3A8D93D89423E80CF7F4A"
+interests:
+  - "AI"
+  - "体育"
+  - "科技"
+blocked_sources: []
+push_times:
+  - "08:00"
+  - "12:00"
+  - "18:00"
+quiet_hours:
+  start: "08:00"
+  end: "08:00"
+language_preference: "zh"
+max_daily_push: 3
+push_enabled: true
+
+filter_rules:
+  min_quality_score: 0.6
+  min_content_length: 200
+  max_age_hours: 24
+  require_image: false
+  languages:
+    - "zh"
+    - "en"
+  blocked_keywords:
+    - "广告"
+    - "推广"
+    - "敏感词"
+    - "赌博"

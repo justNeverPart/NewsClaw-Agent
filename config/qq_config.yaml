@@ -1,0 +1,10 @@
+# QQ机器人配置
+# 请填写你的QQ机器人凭证
+
+qq_app_id: "1903886316"
+qq_bot_token: "XrCXtFczNmBb1StLnGjDiDjFmJrPyX7i"  # 机器人令牌
+qq_api_base: "https://bot.q.qq.com"
+
+# 接收消息的用户OpenID（单聊模式）
+# 请替换为真实的用户OpenID
+target_user_openid: "AB0705E2E9F3A8D93D89423E80CF7F4A"

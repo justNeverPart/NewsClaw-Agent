@@ -1,0 +1,16 @@
+sources:
+  # IT之家 RSS - 科技新闻
+  - name: "IT之家"
+    type: "rss"
+    url: "https://www.ithome.com/rss/"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  # 36氪 - 科技创业新闻
+  - name: "36氪"
+    type: "rss"
+    url: "https://36kr.com/feed"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
