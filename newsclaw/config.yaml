@@ -1,0 +1,44 @@
+# NewsClaw Agent 核心配置
+
+openclaw:
+  enabled: true
+  agent_name: newsclaw-master
+  description: 多Agent协同新闻推送系统
+
+# 新闻源配置
+news_sources:
+  rss:
+    - url: "https://feeds.feedburner.com/TechCrunch/Ai"
+      category: "AI"
+      name: "TechCrunch AI"
+    - url: "https://rss.cnn.com/rss/edition.rss"
+      category: "综合"
+      name: "CNN"
+  
+  search:
+    - keywords: ["AI", "人工智能", "大模型"]
+      category: "AI"
+      engine: "duckduckgo"
+    - keywords: ["NBA", "欧冠", "足球"]
+      category: "体育"
+      engine: "duckduckgo"
+
+# 筛选规则
+filter_rules:
+  min_quality_score: 0.6
+  min_content_length: 200
+  max_age_hours: 24
+  languages: ["zh", "en"]
+  blocked_keywords: ["广告", "推广", "敏感词"]
+
+# 推送配置
+push:
+  daily_limit: 3
+  active_hours: "9:00-21:00"
+  retry_count: 3
+
+# 定时任务
+scheduler:
+  morning: "0 8 * * *"
+  noon: "0 12 * * *"
+  evening: "0 18 * * *"

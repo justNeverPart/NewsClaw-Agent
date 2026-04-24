@@ -1,10 +1,26 @@
 # QQ机器人配置
-# 请填写你的QQ机器人凭证
+# ⚠️ 请勿将敏感信息提交到代码仓库
+# 推荐使用环境变量：
+#   export QQ_APP_ID="your_app_id"
+#   export QQ_BOT_TOKEN="your_bot_token"
+#   export TARGET_USER_OPENID="your_openid"
 
-qq_app_id: "1903886316"
-qq_bot_token: "XrCXtFczNmBb1StLnGjDiDjFmJrPyX7i"  # 机器人令牌
+qq_app_id: ${QQ_APP_ID:""}
+qq_bot_token: ${QQ_BOT_TOKEN:""}
 qq_api_base: "https://bot.q.qq.com"
 
 # 接收消息的用户OpenID（单聊模式）
-# 请替换为真实的用户OpenID
-target_user_openid: "AB0705E2E9F3A8D93D89423E80CF7F4A"
+# 在 OpenClaw 中，用户的 OpenID 会通过消息事件自动获取
+# 此处仅作为备用配置
+target_user_openid: ${TARGET_USER_OPENID:""}
+
+# 推送开关
+push_enabled: true
+
+# 每日推送上限
+max_daily_push: 3
+
+# 免打扰时段 (22:00 - 08:00)
+quiet_hours:
+  start: "22:00"
+  end: "08:00"
