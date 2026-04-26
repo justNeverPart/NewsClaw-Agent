@@ -14,9 +14,9 @@ def generate_all_summaries(
     content: str,
     title: str = "",
     source: str = "",
-    title_length: int = 15,
-    brief_length: int = 50,
-    detail_length: int = 200
+    title_length: int = 40,
+    brief_length: int = 120,
+    detail_length: int = 400
 ) -> Dict[str, Any]:
     """
     生成多种规格的摘要

@@ -201,7 +201,7 @@ def main():
 
     parser = argparse.ArgumentParser(description='每日新闻摘要任务')
     parser.add_argument("--category", "-c", help="指定分类（可选）")
-    parser.add_argument("--user_id", "-u", default="AB0705E2E9F3A8D93D89423E80CF7F4A", help="用户ID")
+    parser.add_argument("--user_id", "-u", default="", help="用户ID")
 
     args = parser.parse_args()
 

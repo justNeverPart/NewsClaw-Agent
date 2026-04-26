@@ -91,8 +91,8 @@ class DistributorAgent:
 
         print(f"  今日已推送 {today_count} 条，剩余 {remaining} 条配额")
 
-        # 限制推送数量
-        to_push = news_with_summaries[:remaining]
+        # 按分类均匀采样，确保多分类推送
+        to_push = self._diversify_by_category(news_with_summaries, remaining)
 
         # 执行推送
         pushed = 0
@@ -135,6 +135,47 @@ class DistributorAgent:
             "failed_count": failed,
             "total_count": len(to_push)
         }
+
+    def _diversify_by_category(
+        self,
+        news_with_summaries: List[Tuple[ParsedNews, NewsSummary]],
+        max_count: int
+    ) -> List[Tuple[ParsedNews, NewsSummary]]:
+        """
+        按分类均匀采样，确保多分类推送
+
+        Args:
+            news_with_summaries: 新闻和摘要列表
+            max_count: 最大推送数量
+
+        Returns:
+            均匀分布的新闻列表
+        """
+        if not news_with_summaries:
+            return []
+
+
+        # 按分类分组
+        categories: Dict[str, List[Tuple[ParsedNews, NewsSummary]]] = {}
+        for news, summary in news_with_summaries:
+            cat = news.categories[0] if news.categories else "其他"
+            if cat not in categories:
+                categories[cat] = []
+            categories[cat].append((news, summary))
+
+        # 每个分类最多分配数量（至少1条，如果该分类有的话）
+        cat_count = len(categories)
+        per_cat = max(1, max_count // cat_count)
+
+        result = []
+        for cat, items in categories.items():
+            # 每类取质量最好的 per_cat 条
+            selected = items[:per_cat]
+            result.extend(selected)
+
+        # 按质量分数排序后截断
+        result.sort(key=lambda x: x[0].quality_score, reverse=True)
+        return result[:max_count]
 
     def _get_user_prefs(self, user_id: str = None) -> UserPreferences:
         """获取用户偏好"""
@@ -183,14 +224,15 @@ class DistributorAgent:
         # 构建消息
         message = f"""📰 [{category}] {summary.title_summary}
 
-{summary.brief_summary}
+{summary.detail_summary}
 
 🔗 来源: {summary.source_citation}
 🕐 {time_ago}
 📊 质量: {quality}
 
-回复「详情{news_id_short}」查看完整"""
+"""
 
+# 回复「详情{news_id_short}」查看完整
         return message
 
     def _format_time_ago(self, dt: datetime) -> str:

@@ -1,5 +1,5 @@
 sources:
-  # IT之家 RSS - 科技新闻
+  # ========== 科技 ==========
   - name: "IT之家"
     type: "rss"
     url: "https://www.ithome.com/rss/"
@@ -7,10 +7,75 @@ sources:
     refresh_interval: 30
     enabled: true
 
-  # 36氪 - 科技创业新闻
-  - name: "36氪"
+  - name: "钛媒体"
+    type: "rss"
+    url: "https://www.tmtpost.com/rss"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "爱范儿"
+    type: "rss"
+    url: "https://www.ifanr.com/feed"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "月光博客"
+    type: "rss"
+    url: "https://www.williamlong.info/rss.xml"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "小众软件"
+    type: "rss"
+    url: "https://www.appinn.com/rss/"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "程序员之家"
+    type: "rss"
+    url: "https://www.cnblogs.com/rss"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "掘金"
+    type: "rss"
+    url: "https://juejin.cn/rss"
+    category: "科技"
+    refresh_interval: 30
+    enabled: true
+
+  # ========== AI ==========
+  - name: "机器之心"
+    type: "rss"
+    url: "https://www.jiqizhixin.com/rss"
+    category: "AI"
+    refresh_interval: 30
+    enabled: true
+
+  - name: "36氪-AI"
     type: "rss"
     url: "https://36kr.com/feed"
-    category: "科技"
+    category: "AI"
+    refresh_interval: 30
+    enabled: true
+
+  # ========== 体育 ==========
+  - name: "CCTV体育"
+    type: "rss"
+    url: "https://sports.cctv.com/rss/index.xml"
+    category: "体育"
+    refresh_interval: 30
+    enabled: true
+
+  # ========== 财经 ==========
+  - name: "和讯财经"
+    type: "rss"
+    url: "https://www.hexun.com/rss/"
+    category: "财经"
     refresh_interval: 30
     enabled: true

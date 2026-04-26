@@ -28,7 +28,7 @@
                                                       ↓
                               qqbot_channel_api(
                                 method="POST",
-                                path="/users/AB0705E2E9F3A8D93D89423E80CF7F4A/messages",
+                                path="/users/messages",
                                 body={
                                   "content": [{"type": "text", "data": {"text": "📰 今日热点新闻..."}}],
                                   "msg_type": 0

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """
 push_qq Skill
-通过QQ渠道推送消息
+通过 OpenClaw QQ Bot 发送消息
 """
 
-import os
+import subprocess
 import json
 import yaml
 import argparse
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Dict, Any, Optional
 
+
+# OpenClaw CLI 路径
+OPENCLAW_CLI = "openclaw"
 
 # QQ机器人配置路径
 QQ_CONFIG_PATH = Path(__file__).parent.parent.parent / "config" / "qq_config.yaml"
@@ -22,25 +25,35 @@ def _load_qq_config() -> Dict[str, str]:
         with open(QQ_CONFIG_PATH, "r", encoding="utf-8") as f:
             config = yaml.safe_load(f)
             return {
-                "app_id": config.get("qq_app_id", ""),
-                "bot_token": config.get("qq_bot_token", ""),
-                "api_base": config.get("qq_api_base", "https://bot.q.qq.com"),
                 "target_openid": config.get("target_user_openid", "")
             }
-    return {
-        "app_id": os.environ.get("QQ_APP_ID", ""),
-        "bot_token": os.environ.get("QQ_BOT_TOKEN", ""),
-        "api_base": "https://bot.q.qq.com",
-        "target_openid": ""
-    }
+    return {"target_openid": ""}
 
 
-# 加载配置
-_qq_config = _load_qq_config()
-QQ_APP_ID = _qq_config["app_id"]
-QQ_BOT_TOKEN = _qq_config["bot_token"]
-QQ_API_BASE = _qq_config["api_base"]
-TARGET_USER_OPENID = _qq_config["target_openid"]
+def _run_openclaw(args: list) -> Dict[str, Any]:
+    """运行 openclaw CLI 并返回结果"""
+    try:
+        result = subprocess.run(
+            [OPENCLAW_CLI] + args,
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        if result.returncode == 0:
+            try:
+                data = json.loads(result.stdout)
+                # OpenClaw 返回格式统一化
+                if data.get("action") == "send" and data.get("payload", {}).get("result", {}).get("messageId"):
+                    return {"success": True, "message": "消息发送成功"}
+                return {"success": True, "message": result.stdout}
+            except json.JSONDecodeError:
+                return {"success": True, "message": result.stdout}
+        else:
+            return {"success": False, "message": result.stderr or f"exit {result.returncode}"}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "message": "超时"}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
 
 
 def send_qq_message(
@@ -59,56 +72,17 @@ def send_qq_message(
     Returns:
         {"success": bool, "message": str}
     """
-    try:
-        import requests
+    args = [
+        "message", "send",
+        "--channel", "qqbot",
+        "--target", user_id,
+        "--message", message,
+        "--json"
+    ]
+    if image_url:
+        args.extend(["--media", image_url])
 
-        url = f"{QQ_API_BASE}/v2/users/{user_id}/messages"
-
-        headers = {
-            "Authorization": f"Bot {QQ_APP_ID}.{QQ_BOT_TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        # 构建消息内容
-        content = [{"type": "text", "data": {"text": message}}]
-
-        # 如果有图片，添加图片
-        if image_url:
-            content.append({"type": "image", "data": {"file_id": image_url}})
-
-        payload = {
-            "content": content,
-            "msg_type": 0  # 0 = text message
-        }
-
-        resp = requests.post(url, headers=headers, json=payload, timeout=10)
-
-        # 检查是否返回JSON
-        content_type = resp.headers.get("Content-Type", "")
-        if "json" in content_type.lower():
-            result = resp.json()
-            if resp.status_code == 200:
-                return {
-                    "success": True,
-                    "message": "消息发送成功"
-                }
-            else:
-                return {
-                    "success": False,
-                    "message": f"发送失败: {result.get('errmsg', result)}"
-                }
-        else:
-            # 返回HTML说明API调用失败
-            return {
-                "success": False,
-                "message": f"API返回错误: HTTP {resp.status_code}, 请检查Bot令牌和OpenID是否正确"
-            }
-
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"发送异常: {str(e)}"
-        }
+    return _run_openclaw(args)
 
 
 def send_group_message(
@@ -127,50 +101,17 @@ def send_group_message(
     Returns:
         {"success": bool, "message": str}
     """
-    try:
-        import requests
+    args = [
+        "message", "send",
+        "--channel", "qqbot",
+        "--target", group_openid,
+        "--message", message,
+        "--json"
+    ]
+    if image_url:
+        args.extend(["--media", image_url])
 
-        url = f"{QQ_API_BASE}/v2/groups/{group_openid}/messages"
-
-        headers = {
-            "Authorization": f"Bot {QQ_APP_ID}.{QQ_BOT_TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        # 构建消息内容
-        content = [{"type": "text", "data": {"text": message}}]
-
-        payload = {
-            "content": content,
-            "msg_type": 0
-        }
-
-        resp = requests.post(url, headers=headers, json=payload, timeout=10)
-
-        content_type = resp.headers.get("Content-Type", "")
-        if "json" in content_type.lower():
-            result = resp.json()
-            if resp.status_code == 200:
-                return {
-                    "success": True,
-                    "message": "群消息发送成功"
-                }
-            else:
-                return {
-                    "success": False,
-                    "message": f"发送失败: {result.get('errmsg', result)}"
-                }
-        else:
-            return {
-                "success": False,
-                "message": f"API返回错误: HTTP {resp.status_code}"
-            }
-
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"发送异常: {str(e)}"
-        }
+    return _run_openclaw(args)
 
 
 def _send_mock_message(
@@ -197,10 +138,7 @@ def _send_mock_message(
         print(f"\n[图片]: {image_url}")
     print(f"{'=' * 50}\n")
 
-    return {
-        "success": True,
-        "message": "模拟消息发送成功"
-    }
+    return {"success": True, "message": "模拟消息发送成功"}
 
 
 def send_qq_image(
@@ -219,52 +157,8 @@ def send_qq_image(
     Returns:
         {"success": bool, "message": str}
     """
-    try:
-        import requests
-
-        url = f"{QQ_API_BASE}/v2/users/{user_id}/messages"
-
-        headers = {
-            "Authorization": f"Bot {QQ_APP_ID}.{QQ_BOT_TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        # 构建图片消息
-        content = [{"type": "image", "data": {"file_id": image_url}}]
-        if caption:
-            content.insert(0, {"type": "text", "data": {"text": caption}})
-
-        payload = {
-            "content": content,
-            "msg_type": 0
-        }
-
-        resp = requests.post(url, headers=headers, json=payload, timeout=10)
-
-        content_type = resp.headers.get("Content-Type", "")
-        if "json" in content_type.lower():
-            result = resp.json()
-            if resp.status_code == 200:
-                return {
-                    "success": True,
-                    "message": "图片发送成功"
-                }
-            else:
-                return {
-                    "success": False,
-                    "message": f"发送失败: {result.get('errmsg', result)}"
-                }
-        else:
-            return {
-                "success": False,
-                "message": f"API返回错误: HTTP {resp.status_code}"
-            }
-
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"图片发送异常: {str(e)}"
-        }
+    msg = caption if caption else ""
+    return send_qq_message(user_id, msg, image_url)
 
 
 def send_qq_card(
@@ -287,52 +181,14 @@ def send_qq_card(
     Returns:
         {"success": bool, "message": str}
     """
-    try:
-        import requests
+    text_content = f"{title}\n\n{content}"
+    if url:
+        text_content += f"\n\n链接: {url}"
 
-        url = f"{QQ_API_BASE}/v2/users/{user_id}/messages"
-
-        headers = {
-            "Authorization": f"Bot {QQ_APP_ID}.{QQ_BOT_TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        # 构建文本内容
-        text_content = f"{title}\n\n{content}"
-        if url:
-            text_content += f"\n\n链接: {url}"
-
-        payload = {
-            "content": [{"type": "text", "data": {"text": text_content}}],
-            "msg_type": 0
-        }
-
-        resp = requests.post(url, headers=headers, json=payload, timeout=10)
-
-        content_type = resp.headers.get("Content-Type", "")
-        if "json" in content_type.lower():
-            result = resp.json()
-            if resp.status_code == 200:
-                return {
-                    "success": True,
-                    "message": "卡片发送成功"
-                }
-            else:
-                return {
-                    "success": False,
-                    "message": f"发送失败: {result.get('errmsg', result)}"
-                }
-        else:
-            return {
-                "success": False,
-                "message": f"API返回错误: HTTP {resp.status_code}"
-            }
-
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"卡片发送异常: {str(e)}"
-        }
+    msg = text_content
+    if image_url:
+        return send_qq_message(user_id, msg, image_url)
+    return send_qq_message(user_id, msg)
 
 
 def main():

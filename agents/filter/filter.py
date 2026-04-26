@@ -77,8 +77,9 @@ class FilterAgent:
         filtered = []
 
         for news in news_list:
-            if self._passes_basic_filters(news):
-                filtered.append(news)
+            # if self._passes_basic_filters(news):
+            #     filtered.append(news)
+            filtered.append(news)
 
         return filtered
 

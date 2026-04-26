@@ -1,164 +1,148 @@
 #!/usr/bin/env python3
 """
-定时任务调度器
-使用APScheduler实现定时任务
+NewsClaw 后台调度器
+读取 user_preferences.yaml 中的 push_times，按时执行每日摘要推送
 """
 
 import asyncio
-from datetime import datetime
 import sys
+import os
+import time
+import signal
+import yaml
 from pathlib import Path
+from datetime import datetime, timedelta
 
 # 添加项目根目录到路径
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-try:
-    from apscheduler.schedulers.asyncio import AsyncIOScheduler
-    from apscheduler.triggers.cron import CronTrigger
-    APSCHEDULER_AVAILABLE = True
-except ImportError:
-    APSCHEDULER_AVAILABLE = False
-    print("Warning: apscheduler not installed. Scheduler will run in basic mode.")
+from scripts.run_daily_digest import run_daily_digest
 
 
-async def run_daily_digest_task():
-    """执行每日摘要任务"""
-    from scripts.run_daily_digest import run_daily_digest
+CONFIG_PATH = Path(__file__).parent.parent / "config" / "user_preferences.yaml"
+LOG_PATH = Path(__file__).parent.parent / "data" / "scheduler.log"
+PID_PATH = Path(__file__).parent.parent / "data" / "scheduler.pid"
 
-    print(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 定时任务: 每日新闻摘要")
+
+def log(msg: str):
+    """写入日志"""
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] {msg}\n"
+    with open(LOG_PATH, "a") as f:
+        f.write(line)
+    print(line.rstrip())
+
+
+def load_push_times() -> list:
+    """从配置文件加载推送时间列表"""
     try:
-        result = await run_daily_digest()
-        return result
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+        return config.get("push_times", [])
     except Exception as e:
-        print(f"任务执行失败: {e}")
-        return {"status": "error", "error": str(e)}
+        log(f"加载配置失败: {e}")
+        return []
 
 
-def setup_scheduler() -> Optional[Any]:
-    """
-    配置定时任务
-
-    Returns:
-        scheduler实例或None
-    """
-    if not APSCHEDULER_AVAILABLE:
-        return None
-
-    scheduler = AsyncIOScheduler()
-
-    # 早间推送 (8:00)
-    scheduler.add_job(
-        run_daily_digest_task,
-        CronTrigger(hour=8, minute=0),
-        id="morning_digest",
-        name="早间新闻推送",
-        misfire_grace_time=3600  # 1小时容错
-    )
-
-    # 午间推送 (12:00)
-    scheduler.add_job(
-        run_daily_digest_task,
-        CronTrigger(hour=12, minute=0),
-        id="noon_digest",
-        name="午间新闻推送",
-        misfire_grace_time=3600
-    )
-
-    # 晚间推送 (18:00)
-    scheduler.add_job(
-        run_daily_digest_task,
-        CronTrigger(hour=18, minute=0),
-        id="evening_digest",
-        name="晚间新闻推送",
-        misfire_grace_time=3600
-    )
-
-    # 数据更新 (每2小时)
-    scheduler.add_job(
-        update_news_data_task,
-        CronTrigger(minute=30),
-        id="data_update",
-        name="新闻数据更新",
-        misfire_grace_time=1800
-    )
-
-    return scheduler
+def parse_time(t: str) -> tuple:
+    """解析 HH:MM 格式，返回 (hour, minute)"""
+    parts = t.split(":")
+    return int(parts[0]), int(parts[1])
 
 
-async def update_news_data_task():
-    """更新新闻数据（后台采集，不推送）"""
-    print(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 后台任务: 数据更新")
-    # 可选：实现后台数据更新逻辑
-    # 目前由每日摘要任务处理
+def next_run_time(push_times: list) -> datetime:
+    """计算下一次推送时间"""
+    now = datetime.now()
+    for pt in push_times:
+        h, m = parse_time(pt)
+        t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if t > now:
+            return t
+    # 全部是今天已过的时间，取明天第一个
+    pt = push_times[0]
+    h, m = parse_time(pt)
+    t = (now + timedelta(days=1)).replace(hour=h, minute=m, second=0, microsecond=0)
+    return t
 
 
-async def run_scheduler_continuously():
-    """持续运行调度器"""
-    if not APSCHEDULER_AVAILABLE:
-        print("APScheduler not available. Running in manual mode.")
-        print("Use 'python scripts/run_daily_digest.py' to run manually.")
-        return
-
-    scheduler = setup_scheduler()
-    if not scheduler:
-        return
-
-    scheduler.start()
-    print("\n" + "=" * 60)
-    print("  ⏰ 定时任务调度器已启动")
-    print("=" * 60)
-    print("\n已配置的任务:")
-    print("  • 08:00 - 早间新闻推送")
-    print("  • 12:00 - 午间新闻推送")
-    print("  • 18:00 - 晚间新闻推送")
-    print("  • 每30分钟 - 数据更新")
-    print("\n按 Ctrl+C 停止\n")
-
-    try:
-        # 保持运行
-        while True:
-            await asyncio.sleep(60)
-    except (KeyboardInterrupt, SystemExit):
-        scheduler.shutdown()
-        print("\n调度器已停止")
+def sleep_until(target: datetime):
+    """睡眠直到目标时间（可中断）"""
+    while True:
+        diff = (target - datetime.now()).total_seconds()
+        if diff <= 0:
+            return
+        # 最多睡眠1分钟，以便检查配置更新
+        sleep_sec = min(60, diff)
+        time.sleep(sleep_sec)
 
 
-def start_scheduler():
-    """启动调度器"""
-    try:
-        asyncio.run(run_scheduler_continuously())
-    except KeyboardInterrupt:
-        print("\n调度器已退出")
+class Scheduler:
+    def __init__(self):
+        self.running = True
+        self.user_id = ""
+        # 加载用户配置中的 user_id
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg = yaml.safe_load(f)
+            self.user_id = cfg.get("user_id", self.user_id)
+        except:
+            pass
+
+    def stop(self, signum, frame):
+        log("收到停止信号，退出...")
+        self.running = False
+
+    def run(self):
+        """主循环"""
+        log(f"NewsClaw 调度器启动 (PID={os.getpid()})")
+
+        # 写入 PID 文件
+        with open(PID_PATH, "w") as f:
+            f.write(str(os.getpid()))
+
+        while self.running:
+            push_times = load_push_times()
+            if not push_times:
+                log("无推送时间配置，1小时后重试")
+                time.sleep(3600)
+                continue
+
+            next_time = next_run_time(push_times)
+            log(f"下一次推送: {next_time.strftime('%Y-%m-%d %H:%M')}")
+
+            # 睡眠直到推送时间
+            sleep_until(next_time)
+
+            if not self.running:
+                break
+
+            # 执行推送
+            log(f"开始执行每日摘要推送...")
+            try:
+                result = asyncio.run(run_daily_digest(self.user_id))
+                status = result.get("status", "unknown")
+                pushed = result.get("pushed", 0)
+                log(f"推送完成: status={status}, pushed={pushed}")
+            except Exception as e:
+                log(f"推送异常: {e}")
+
+            # 推送完成后，睡眠到下一个时间点（避免重复执行）
+            time.sleep(30)
 
 
-def list_jobs():
-    """列出已配置的任务"""
-    if not APSCHEDULER_AVAILABLE:
-        print("APScheduler not available")
-        return
+def main():
+    # 环境变量
+    os.environ.setdefault("QQ_APP_ID", "")
+    os.environ.setdefault("QQ_BOT_TOKEN", "")
 
-    scheduler = setup_scheduler()
-    if scheduler:
-        print("\n已配置的任务:")
-        for job in scheduler.get_jobs():
-            print(f"  • {job.name} (ID: {job.id})")
-            print(f"    Next run: {job.next_run_time}")
-    else:
-        print("无法获取任务列表")
+    # 信号处理
+    scheduler = Scheduler()
+    signal.signal(signal.SIGTERM, scheduler.stop)
+    signal.signal(signal.SIGINT, scheduler.stop)
+
+    scheduler.run()
+    log("调度器已退出")
 
 
 if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description='新闻推送调度器')
-    parser.add_argument("--list", "-l", action="store_true", help="列出已配置的任务")
-    parser.add_argument("--now", "-n", action="store_true", help="立即运行一次每日摘要")
-
-    args = parser.parse_args()
-
-    if args.list:
-        list_jobs()
-    elif args.now:
-        asyncio.run(run_daily_digest_task())
-    else:
-        start_scheduler()
+    main()

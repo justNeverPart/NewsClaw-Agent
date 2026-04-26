@@ -1,18 +1,18 @@
-user_id: "AB0705E2E9F3A8D93D89423E80CF7F4A"
+user_id: "输入你的openid"
 interests:
   - "AI"
   - "体育"
   - "科技"
 blocked_sources: []
 push_times:
-  - "08:00"
-  - "12:00"
-  - "18:00"
+  - "14:00"
+  - "20:00"
+  - "23:00"
 quiet_hours:
-  start: "08:00"
+  start: "24:00"
   end: "08:00"
 language_preference: "zh"
-max_daily_push: 3
+max_daily_push: 10
 push_enabled: true
 
 filter_rules:
